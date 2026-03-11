@@ -285,7 +285,7 @@ impl TerminalRenderer {
                 })
                 .collect();
 
-            let (backgrounds, _) = self.layout_row(line_idx, cells.iter().cloned(), colors);
+            let (backgrounds, text_runs) = self.layout_row(line_idx, cells.iter().cloned(), colors);
 
             for bg_rect in backgrounds {
                 if bg_rect.color == default_bg {
@@ -336,6 +336,61 @@ impl TerminalRenderer {
 
             let base_height = self.cell_height / self.line_height_multiplier;
             let vertical_offset = (self.cell_height - base_height) / 2.0;
+
+            if selection_range.is_none() {
+                for run in text_runs {
+                    if run.text.trim().is_empty() {
+                        continue;
+                    }
+
+                    let x = origin.x + self.cell_width * (run.start_col as f32);
+                    let y = origin.y + self.cell_height * (run.row as f32) + vertical_offset;
+
+                    let font = Font {
+                        family: self.font_family.clone().into(),
+                        features: FontFeatures::default(),
+                        fallbacks: None,
+                        weight: if run.bold {
+                            FontWeight::BOLD
+                        } else {
+                            FontWeight::NORMAL
+                        },
+                        style: if run.italic {
+                            FontStyle::Italic
+                        } else {
+                            FontStyle::Normal
+                        },
+                    };
+
+                    let text_run = TextRun {
+                        len: run.text.len(),
+                        font,
+                        color: run.fg_color,
+                        background_color: None,
+                        underline: if run.underline {
+                            Some(UnderlineStyle {
+                                thickness: px(1.0),
+                                color: Some(run.fg_color),
+                                wavy: false,
+                            })
+                        } else {
+                            None
+                        },
+                        strikethrough: None,
+                    };
+
+                    let shaped_line = window.text_system().shape_line(
+                        SharedString::from(run.text),
+                        self.font_size,
+                        &[text_run],
+                        None,
+                    );
+
+                    let _ = shaped_line.paint(Point { x, y }, self.cell_height, window, cx);
+                }
+
+                continue;
+            }
 
             for (col_idx, cell) in cells {
                 let ch = cell.c;
@@ -692,5 +747,44 @@ mod tests {
         assert_eq!(merged.len(), 1);
         assert_eq!(merged[0].start_col, 0);
         assert_eq!(merged[0].end_col, 10);
+    }
+
+    #[test]
+    fn layout_row_keeps_same_style_text_in_one_run() {
+        use alacritty_terminal::term::cell::Cell;
+        use alacritty_terminal::vte::ansi::NamedColor;
+
+        let renderer = TerminalRenderer::new(
+            "monospace".to_string(),
+            px(14.0),
+            1.0,
+            ColorPalette::default(),
+        );
+
+        let mut first = Cell::default();
+        first.c = 'S';
+        first.fg = Color::Named(NamedColor::Foreground);
+
+        let mut second = Cell::default();
+        second.c = 'I';
+        second.fg = Color::Named(NamedColor::Foreground);
+
+        let mut third = Cell::default();
+        third.c = 'O';
+        third.fg = Color::Named(NamedColor::Foreground);
+
+        let mut fourth = Cell::default();
+        fourth.c = 'S';
+        fourth.fg = Color::Named(NamedColor::Foreground);
+
+        let (_backgrounds, runs) = renderer.layout_row(
+            0,
+            vec![(0, first), (1, second), (2, third), (3, fourth)].into_iter(),
+            &Colors::default(),
+        );
+
+        assert_eq!(runs.len(), 1);
+        assert_eq!(runs[0].start_col, 0);
+        assert_eq!(runs[0].text, "SIOS");
     }
 }

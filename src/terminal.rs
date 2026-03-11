@@ -116,6 +116,10 @@ impl TerminalState {
         term.scroll_display(scroll);
     }
 
+    pub fn scroll_to_bottom(&self) {
+        self.scroll_display(Scroll::Bottom);
+    }
+
     pub fn clear_selection(&self) {
         let mut term = self.term.lock();
         term.selection = None;
@@ -197,6 +201,28 @@ line4
             assert_eq!(term.grid().cursor.point.line.0, 0);
             assert_eq!(term.grid().cursor.point.column.0, 0);
         });
+    }
+
+    #[test]
+    fn test_scroll_to_bottom_resets_display_offset() {
+        let (tx, _rx) = channel();
+        let event_proxy = GpuiEventProxy::new(tx);
+        let mut terminal = TerminalState::new(10, 3, event_proxy);
+
+        terminal.process_bytes(
+            b"line1
+line2
+line3
+line4
+",
+        );
+        terminal.scroll_display(Scroll::Top);
+
+        assert!(terminal.display_offset() > 0);
+
+        terminal.scroll_to_bottom();
+
+        assert_eq!(terminal.display_offset(), 0);
     }
 
     #[test]

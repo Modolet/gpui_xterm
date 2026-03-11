@@ -45,7 +45,7 @@ impl Default for TerminalConfig {
             font_family: "monospace".into(),
             font_size: px(14.0),
             scrollback: 10000,
-            line_height_multiplier: 1.2,
+            line_height_multiplier: 1.0,
             padding: Edges::all(px(0.0)),
             colors: ColorPalette::default(),
         }
@@ -280,9 +280,9 @@ impl TerminalView {
     }
 
     fn on_action_send_tab(&mut self, _: &SendTab, _window: &mut Window, _cx: &mut Context<Self>) {
-        let mut writer = self.stdin_writer.lock();
-        let _ = writer.write_all(b"	");
-        let _ = writer.flush();
+        if self.write_input_bytes(b"\t") {
+            _cx.notify();
+        }
     }
 
     fn on_action_send_backtab(
@@ -291,9 +291,9 @@ impl TerminalView {
         _window: &mut Window,
         _cx: &mut Context<Self>,
     ) {
-        let mut writer = self.stdin_writer.lock();
-        let _ = writer.write_all(b"[Z");
-        let _ = writer.flush();
+        if self.write_input_bytes(b"\x1b[Z") {
+            _cx.notify();
+        }
     }
 
     fn on_key_down(&mut self, event: &KeyDownEvent, _window: &mut Window, _cx: &mut Context<Self>) {
@@ -309,6 +309,7 @@ impl TerminalView {
         }
 
         if event.keystroke.modifiers.control && key == "v" && self.paste_from_clipboard() {
+            _cx.notify();
             return;
         }
 
@@ -317,20 +318,21 @@ impl TerminalView {
         }
 
         if key == "tab" {
-            let mut writer = self.stdin_writer.lock();
-            let _ = writer.write_all(if event.keystroke.modifiers.shift {
+            let wrote = self.write_input_bytes(if event.keystroke.modifiers.shift {
                 b"\x1b[Z"
             } else {
                 b"\t"
             });
-            let _ = writer.flush();
+            if wrote {
+                _cx.notify();
+            }
             return;
         }
 
         if let Some(bytes) = keystroke_to_bytes(&event.keystroke, self.state.mode()) {
-            let mut writer = self.stdin_writer.lock();
-            let _ = writer.write_all(&bytes);
-            let _ = writer.flush();
+            if self.write_input_bytes(&bytes) {
+                _cx.notify();
+            }
         }
     }
 
@@ -515,12 +517,23 @@ impl TerminalView {
         if let Ok(mut clipboard) = arboard::Clipboard::new()
             && let Ok(text) = clipboard.get_text()
         {
-            let mut writer = self.stdin_writer.lock();
-            let _ = writer.write_all(text.as_bytes());
-            let _ = writer.flush();
-            return true;
+            return self.write_input_bytes(text.as_bytes());
         }
         false
+    }
+
+    fn write_input_bytes(&self, bytes: &[u8]) -> bool {
+        let mut writer = self.stdin_writer.lock();
+        if writer.write_all(bytes).is_err() {
+            return false;
+        }
+        if writer.flush().is_err() {
+            return false;
+        }
+        drop(writer);
+
+        self.state.scroll_to_bottom();
+        true
     }
 
     #[allow(dead_code)]
@@ -625,9 +638,7 @@ impl EntityInputHandler for TerminalView {
         self.ime_marked_range = None;
         self.ime_text.clear();
         if !text.is_empty() {
-            let mut writer = self.stdin_writer.lock();
-            let _ = writer.write_all(text.as_bytes());
-            let _ = writer.flush();
+            let _ = self.write_input_bytes(text.as_bytes());
         }
         cx.notify();
     }
@@ -801,5 +812,17 @@ impl Render for TerminalView {
                 )
                 .size_full(),
             )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::TerminalConfig;
+
+    #[::core::prelude::v1::test]
+    fn test_terminal_config_default_uses_compact_line_height() {
+        let config = TerminalConfig::default();
+
+        assert_eq!(config.line_height_multiplier, 1.0);
     }
 }
