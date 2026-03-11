@@ -570,8 +570,9 @@ impl TerminalView {
         .item(PopupMenuItem::new("Paste").on_click({
             let view = view.clone();
             move |_, _, cx| {
-                let _ = view.update(cx, |this, _| {
+                let _ = view.update(cx, |this, cx| {
                     let _ = this.paste_from_clipboard();
+                    cx.notify();
                 });
             }
         }))

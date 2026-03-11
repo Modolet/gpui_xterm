@@ -85,34 +85,38 @@ impl TerminalRenderer {
     }
 
     pub fn measure_cell(&mut self, window: &mut Window) {
-        let font = Font {
-            family: self.font_family.clone().into(),
-            features: FontFeatures::default(),
-            fallbacks: None,
-            weight: FontWeight::NORMAL,
-            style: FontStyle::Normal,
-        };
+        for sample in ["M", "W", "█", "▀", "▄"] {
+            let font = Font {
+                family: self.font_family.clone().into(),
+                features: FontFeatures::default(),
+                fallbacks: None,
+                weight: FontWeight::NORMAL,
+                style: FontStyle::Normal,
+            };
 
-        let text_run = TextRun {
-            len: 1,
-            font,
-            color: gpui::black(),
-            background_color: None,
-            underline: None,
-            strikethrough: None,
-        };
+            let text_run = TextRun {
+                len: sample.len(),
+                font,
+                color: gpui::black(),
+                background_color: None,
+                underline: None,
+                strikethrough: None,
+            };
 
-        let shaped = window
-            .text_system()
-            .shape_line("M".into(), self.font_size, &[text_run], None);
+            let shaped = window
+                .text_system()
+                .shape_line(sample.into(), self.font_size, &[text_run], None);
 
-        if shaped.width > px(0.0) {
-            self.cell_width = shaped.width;
-        }
+            if shaped.width > self.cell_width {
+                self.cell_width = shaped.width;
+            }
 
-        let line_height = shaped.ascent + shaped.descent;
-        if line_height > px(0.0) {
-            self.cell_height = line_height * self.line_height_multiplier;
+            let line_height = shaped.ascent + shaped.descent;
+            if line_height > px(0.0) {
+                self.cell_height = self
+                    .cell_height
+                    .max(line_height * self.line_height_multiplier);
+            }
         }
     }
 
@@ -285,7 +289,7 @@ impl TerminalRenderer {
                 })
                 .collect();
 
-            let (backgrounds, text_runs) = self.layout_row(line_idx, cells.iter().cloned(), colors);
+            let (backgrounds, _) = self.layout_row(line_idx, cells.iter().cloned(), colors);
 
             for bg_rect in backgrounds {
                 if bg_rect.color == default_bg {
@@ -336,61 +340,6 @@ impl TerminalRenderer {
 
             let base_height = self.cell_height / self.line_height_multiplier;
             let vertical_offset = (self.cell_height - base_height) / 2.0;
-
-            if selection_range.is_none() {
-                for run in text_runs {
-                    if run.text.trim().is_empty() {
-                        continue;
-                    }
-
-                    let x = origin.x + self.cell_width * (run.start_col as f32);
-                    let y = origin.y + self.cell_height * (run.row as f32) + vertical_offset;
-
-                    let font = Font {
-                        family: self.font_family.clone().into(),
-                        features: FontFeatures::default(),
-                        fallbacks: None,
-                        weight: if run.bold {
-                            FontWeight::BOLD
-                        } else {
-                            FontWeight::NORMAL
-                        },
-                        style: if run.italic {
-                            FontStyle::Italic
-                        } else {
-                            FontStyle::Normal
-                        },
-                    };
-
-                    let text_run = TextRun {
-                        len: run.text.len(),
-                        font,
-                        color: run.fg_color,
-                        background_color: None,
-                        underline: if run.underline {
-                            Some(UnderlineStyle {
-                                thickness: px(1.0),
-                                color: Some(run.fg_color),
-                                wavy: false,
-                            })
-                        } else {
-                            None
-                        },
-                        strikethrough: None,
-                    };
-
-                    let shaped_line = window.text_system().shape_line(
-                        SharedString::from(run.text),
-                        self.font_size,
-                        &[text_run],
-                        None,
-                    );
-
-                    let _ = shaped_line.paint(Point { x, y }, self.cell_height, window, cx);
-                }
-
-                continue;
-            }
 
             for (col_idx, cell) in cells {
                 let ch = cell.c;
