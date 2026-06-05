@@ -342,7 +342,7 @@ impl TerminalView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        window.focus(&self.focus_handle);
+        window.focus(&self.focus_handle, cx);
         let selection_type = match event.click_count {
             2 => SelectionType::Semantic,
             3.. => SelectionType::Lines,

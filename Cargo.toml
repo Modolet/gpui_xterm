@@ -28,7 +28,7 @@ alacritty_terminal = "0.25.1"
 anyhow = "1"
 arboard = { version = "3", features = ["wayland-data-control"] }
 flume = "0.12"
-gpui = "0.2.2"
-gpui-component = "0.5.1"
+gpui = { git = "https://github.com/zed-industries/zed.git" }
+gpui-component = { git = "https://github.com/longbridge/gpui-component.git" }
 parking_lot = "0.12"
 ropey = "1"

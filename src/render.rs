@@ -9,7 +9,7 @@ use alacritty_terminal::term::color::Colors;
 use alacritty_terminal::vte::ansi::Color;
 use gpui::{
     App, Bounds, Edges, Font, FontFeatures, FontStyle, FontWeight, Hsla, Pixels, Point,
-    SharedString, Size, TextRun, UnderlineStyle, Window, px, quad, transparent_black,
+    SharedString, Size, TextAlign, TextRun, UnderlineStyle, Window, px, quad, transparent_black,
 };
 use std::ops::Range;
 
@@ -103,9 +103,10 @@ impl TerminalRenderer {
                 strikethrough: None,
             };
 
-            let shaped = window
-                .text_system()
-                .shape_line(sample.into(), self.font_size, &[text_run], None);
+            let shaped =
+                window
+                    .text_system()
+                    .shape_line(sample.into(), self.font_size, &[text_run], None);
 
             if shaped.width > self.cell_width {
                 self.cell_width = shaped.width;
@@ -403,7 +404,14 @@ impl TerminalRenderer {
                         .text_system()
                         .shape_line(text, self.font_size, &[text_run], None);
 
-                let _ = shaped_line.paint(Point { x, y }, self.cell_height, window, cx);
+                let _ = shaped_line.paint(
+                    Point { x, y },
+                    self.cell_height,
+                    TextAlign::Left,
+                    None,
+                    window,
+                    cx,
+                );
             }
         }
 
@@ -529,6 +537,8 @@ impl TerminalRenderer {
                     y: cursor_y + vertical_offset,
                 },
                 self.cell_height,
+                TextAlign::Left,
+                None,
                 window,
                 cx,
             );
