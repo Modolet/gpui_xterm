@@ -14,7 +14,8 @@
 
 ```toml
 [dependencies]
-gpui_xterm = "0.1.1"
+gpui-kit = "0.6.0"
+gpui_xterm = "0.2.0"
 ```
 
 ## 主要导出

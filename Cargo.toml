@@ -1,6 +1,6 @@
 [package]
 name = "gpui_xterm"
-version = "0.1.1"
+version = "0.2.0"
 edition = "2024"
 description = "Reusable xterm-like terminal component for GPUI"
 license = "MIT"
@@ -12,6 +12,7 @@ keywords = ["gpui", "terminal", "xterm", "pty", "ui"]
 categories = ["gui"]
 include = [
   "/src/**/*",
+  "/examples/**/*",
   "/Cargo.toml",
   "/Cargo.lock",
   "/README.md",
@@ -28,7 +29,8 @@ alacritty_terminal = "0.25.1"
 anyhow = "1"
 arboard = { version = "3", features = ["wayland-data-control"] }
 flume = "0.12"
-gpui = { git = "https://github.com/zed-industries/zed.git" }
-gpui-component = { git = "https://github.com/longbridge/gpui-component.git" }
+gpui-kit = { version = "0.6.0", default-features = false, features = ["component"] }
 parking_lot = "0.12"
 ropey = "1"
+
+[workspace]

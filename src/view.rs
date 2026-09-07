@@ -7,8 +7,8 @@ use crate::terminal::TerminalState;
 use alacritty_terminal::grid::Scroll;
 use alacritty_terminal::index::Side;
 use alacritty_terminal::selection::{Selection, SelectionType};
-use gpui::{Edges, ElementInputHandler, EntityInputHandler, UTF16Selection, *};
-use gpui_component::menu::{ContextMenuExt, PopupMenu, PopupMenuItem};
+use gpui_kit::component::menu::{ContextMenuExt, PopupMenu, PopupMenuItem};
+use gpui_kit::{Edges, ElementInputHandler, EntityInputHandler, UTF16Selection, *};
 use std::io::{Cursor, Read, Write};
 use std::sync::Arc;
 use std::sync::mpsc;
@@ -329,10 +329,10 @@ impl TerminalView {
             return;
         }
 
-        if let Some(bytes) = keystroke_to_bytes(&event.keystroke, self.state.mode()) {
-            if self.write_input_bytes(&bytes) {
-                _cx.notify();
-            }
+        if let Some(bytes) = keystroke_to_bytes(&event.keystroke, self.state.mode())
+            && self.write_input_bytes(&bytes)
+        {
+            _cx.notify();
         }
     }
 

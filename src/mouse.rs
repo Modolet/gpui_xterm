@@ -1,6 +1,6 @@
 use alacritty_terminal::index::{Column, Line, Point as AlacPoint};
 use alacritty_terminal::term::TermMode;
-use gpui::{MouseButton, Pixels, Point};
+use gpui_kit::{MouseButton, Pixels, Point};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SelectionType {
@@ -161,7 +161,7 @@ pub fn pixels_to_scroll_lines(pixel_delta: Pixels, cell_height: Pixels) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gpui::{point, px};
+    use gpui_kit::{point, px};
 
     #[test]
     fn test_pixel_to_cell() {

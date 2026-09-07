@@ -7,7 +7,7 @@ use alacritty_terminal::term::Term;
 use alacritty_terminal::term::cell::{Cell, Flags};
 use alacritty_terminal::term::color::Colors;
 use alacritty_terminal::vte::ansi::Color;
-use gpui::{
+use gpui_kit::{
     App, Bounds, Edges, Font, FontFeatures, FontStyle, FontWeight, Hsla, Pixels, Point,
     SharedString, Size, TextAlign, TextRun, UnderlineStyle, Window, px, quad, transparent_black,
 };
@@ -97,7 +97,7 @@ impl TerminalRenderer {
             let text_run = TextRun {
                 len: sample.len(),
                 font,
-                color: gpui::black(),
+                color: gpui_kit::black(),
                 background_color: None,
                 underline: None,
                 strikethrough: None,
@@ -418,8 +418,10 @@ impl TerminalRenderer {
         if let Some((ime_text, marked_range)) = ime_preedit.filter(|(text, _)| !text.is_empty()) {
             self.paint_ime_preedit(
                 origin,
-                grid.cursor.point,
-                display_offset,
+                AlacPoint::new(
+                    alacritty_terminal::index::Line(grid.cursor.point.line.0 + display_offset),
+                    grid.cursor.point.column,
+                ),
                 ime_text,
                 marked_range,
                 window,
@@ -464,13 +466,12 @@ impl TerminalRenderer {
         &self,
         origin: Point<Pixels>,
         cursor_point: AlacPoint,
-        display_offset: i32,
         ime_text: &str,
         marked_range: Option<&Range<usize>>,
         window: &mut Window,
         cx: &mut App,
     ) {
-        let visible_row = cursor_point.line.0 + display_offset;
+        let visible_row = cursor_point.line.0;
         if visible_row < 0 {
             return;
         }
@@ -720,21 +721,29 @@ mod tests {
             ColorPalette::default(),
         );
 
-        let mut first = Cell::default();
-        first.c = 'S';
-        first.fg = Color::Named(NamedColor::Foreground);
+        let first = Cell {
+            c: 'S',
+            fg: Color::Named(NamedColor::Foreground),
+            ..Cell::default()
+        };
 
-        let mut second = Cell::default();
-        second.c = 'I';
-        second.fg = Color::Named(NamedColor::Foreground);
+        let second = Cell {
+            c: 'I',
+            fg: Color::Named(NamedColor::Foreground),
+            ..Cell::default()
+        };
 
-        let mut third = Cell::default();
-        third.c = 'O';
-        third.fg = Color::Named(NamedColor::Foreground);
+        let third = Cell {
+            c: 'O',
+            fg: Color::Named(NamedColor::Foreground),
+            ..Cell::default()
+        };
 
-        let mut fourth = Cell::default();
-        fourth.c = 'S';
-        fourth.fg = Color::Named(NamedColor::Foreground);
+        let fourth = Cell {
+            c: 'S',
+            fg: Color::Named(NamedColor::Foreground),
+            ..Cell::default()
+        };
 
         let (_backgrounds, runs) = renderer.layout_row(
             0,
