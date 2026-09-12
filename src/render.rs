@@ -85,40 +85,31 @@ impl TerminalRenderer {
     }
 
     pub fn measure_cell(&mut self, window: &mut Window) {
-        for sample in ["M", "W", "█", "▀", "▄"] {
-            let font = Font {
+        // The grid follows the primary monospace font. Fallback block glyphs must
+        // never enlarge it, and a font/size change must also be able to shrink it.
+        let text_run = TextRun {
+            len: 1,
+            font: Font {
                 family: self.font_family.clone().into(),
                 features: FontFeatures::default(),
                 fallbacks: None,
                 weight: FontWeight::NORMAL,
                 style: FontStyle::Normal,
-            };
+            },
+            color: gpui_kit::black(),
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        };
+        let shaped = window
+            .text_system()
+            .shape_line("M".into(), self.font_size, &[text_run], None);
+        self.set_cell_metrics(shaped.width, shaped.ascent + shaped.descent);
+    }
 
-            let text_run = TextRun {
-                len: sample.len(),
-                font,
-                color: gpui_kit::black(),
-                background_color: None,
-                underline: None,
-                strikethrough: None,
-            };
-
-            let shaped =
-                window
-                    .text_system()
-                    .shape_line(sample.into(), self.font_size, &[text_run], None);
-
-            if shaped.width > self.cell_width {
-                self.cell_width = shaped.width;
-            }
-
-            let line_height = shaped.ascent + shaped.descent;
-            if line_height > px(0.0) {
-                self.cell_height = self
-                    .cell_height
-                    .max(line_height * self.line_height_multiplier);
-            }
-        }
+    fn set_cell_metrics(&mut self, advance: Pixels, line_height: Pixels) {
+        self.cell_width = advance.max(px(1.0));
+        self.cell_height = (line_height * self.line_height_multiplier).max(px(1.0));
     }
 
     pub fn layout_row(
@@ -339,24 +330,46 @@ impl TerminalRenderer {
                 ));
             }
 
-            let base_height = self.cell_height / self.line_height_multiplier;
-            let vertical_offset = (self.cell_height - base_height) / 2.0;
-
             for (col_idx, cell) in cells {
                 let ch = cell.c;
 
-                if ch == ' ' || ch == '\0' {
+                if ch == ' ' || ch == '\0' || cell.flags.contains(Flags::WIDE_CHAR_SPACER) {
                     continue;
                 }
 
                 let x = origin.x + self.cell_width * (col_idx as f32);
-                let y = origin.y + self.cell_height * (line_idx as f32) + vertical_offset;
+                let y = origin.y + self.cell_height * (line_idx as f32);
 
                 let point = AlacPoint::new(line, Column(col_idx));
                 let selected = selection_contains(&selection_range, point);
                 let mut fg_color = self.palette.resolve(cell.fg, colors);
                 if selected {
                     fg_color = self.palette.foreground();
+                }
+
+                let cell_bounds = Bounds {
+                    origin: Point { x, y },
+                    size: Size {
+                        width: self.cell_width,
+                        height: self.cell_height,
+                    },
+                };
+                if let Some(rects) =
+                    crate::glyphs::rectangles(ch, cell_bounds, window.scale_factor())
+                {
+                    for rect in rects {
+                        let mut color = fg_color;
+                        color.a *= rect.opacity;
+                        window.paint_quad(quad(
+                            rect.bounds,
+                            px(0.0),
+                            color,
+                            Edges::<Pixels>::default(),
+                            transparent_black(),
+                            Default::default(),
+                        ));
+                    }
+                    continue;
                 }
 
                 let flags = cell.flags;
@@ -530,13 +543,8 @@ impl TerminalRenderer {
                 &[text_run],
                 None,
             );
-            let base_height = self.cell_height / self.line_height_multiplier;
-            let vertical_offset = (self.cell_height - base_height) / 2.0;
             let _ = shaped_line.paint(
-                Point {
-                    x,
-                    y: cursor_y + vertical_offset,
-                },
+                Point { x, y: cursor_y },
                 self.cell_height,
                 TextAlign::Left,
                 None,
@@ -621,6 +629,41 @@ fn utf16_range_to_char_range(text: &str, range: &Range<usize>) -> Option<Range<u
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn serial_utf8_chunks_preserve_banner_cells() {
+        let (tx, _rx) = std::sync::mpsc::channel();
+        let mut state = crate::terminal::TerminalState::new(80, 24, GpuiEventProxy::new(tx));
+        let lines = [
+            "███████╗██╗ ██████╗ ██╗███████╗",
+            "██╔════╝██║██╔═══██╗██║██╔════╝",
+        ];
+        for line in lines {
+            for byte in format!("{line}\r\n").bytes() {
+                state.process_bytes(&[byte]);
+            }
+        }
+        state.with_term(|term| {
+            for (row, text) in lines.iter().enumerate() {
+                for (col, expected) in text.chars().enumerate() {
+                    let cell = &term.grid()[AlacPoint::new(Line(row as i32), Column(col))];
+                    assert_eq!(cell.c, expected);
+                    assert!(!cell.flags.contains(Flags::WIDE_CHAR_SPACER));
+                }
+            }
+        });
+    }
+
+    #[test]
+    fn cell_metrics_can_shrink_after_font_and_line_height_changes() {
+        let mut renderer =
+            TerminalRenderer::new("monospace".into(), px(20.), 1.2, ColorPalette::default());
+        renderer.set_cell_metrics(px(12.), px(24.));
+        renderer.line_height_multiplier = 1.;
+        renderer.set_cell_metrics(px(8.), px(16.));
+        assert_eq!(renderer.cell_width, px(8.));
+        assert_eq!(renderer.cell_height, px(16.));
+    }
 
     #[test]
     fn test_renderer_creation() {

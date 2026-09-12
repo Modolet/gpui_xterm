@@ -1,6 +1,6 @@
 [package]
 name = "gpui_xterm"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 description = "Reusable xterm-like terminal component for GPUI"
 license = "MIT"
