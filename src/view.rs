@@ -380,12 +380,7 @@ impl TerminalView {
         }
     }
 
-    fn on_scroll(
-        &mut self,
-        event: &ScrollWheelEvent,
-        _window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    fn on_scroll(&mut self, event: &ScrollEvent, _window: &mut Window, cx: &mut Context<Self>) {
         let delta = match event.delta {
             ScrollDelta::Lines(delta) => delta.y.round() as i32,
             ScrollDelta::Pixels(delta) => {
@@ -721,7 +716,7 @@ impl Render for TerminalView {
             .on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))
             .on_mouse_move(cx.listener(Self::on_mouse_move))
-            .on_scroll_wheel(cx.listener(Self::on_scroll))
+            .on_scroll(cx.listener(Self::on_scroll))
             .context_menu({
                 let view = cx.entity().downgrade();
                 let has_selection = self.has_selection();
